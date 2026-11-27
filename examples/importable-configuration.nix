@@ -23,7 +23,7 @@ in
   # Enable some services.
   # See ./configuration.nix for all available features.
   services.bitcoind.enable = true;
-  services.clightning.enable = true;
+  services.fulcrum.enable = true;
 
   # Enable interactive access to nix-bitcoin features (like bitcoin-cli) for
   # your system's main user

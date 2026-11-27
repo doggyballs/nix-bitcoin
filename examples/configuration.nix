@@ -33,9 +33,7 @@
   # Bitcoind is enabled by default via secure-node.nix.
   #
   # Set this option to enable pruning with a specified MiB value.
-  # clightning is compatible with pruning. See
-  # https://github.com/ElementsProject/lightning/#pruning for more information.
-  # LND and electrs are not compatible with pruning.
+  # Note: fulcrum and mempool require txindex and are not compatible with pruning.
   # services.bitcoind.prune = 100000;
   #
   # Set this to accounce the onion service address to peers.
@@ -47,201 +45,23 @@
   #   maxorphantx=110
   # '';
 
-  ### CLIGHTNING
-  # Enable clightning, a Lightning Network implementation in C.
-  services.clightning.enable = true;
-  #
-  # Set this to create an onion service by which clightning can accept incoming connections
-  # via Tor.
-  # The onion service is automatically announced to peers.
-  # nix-bitcoin.onionServices.clightning.public = true;
-  #
-  # == Plugins
-  # See ../README.md (Features → clightning) for the list of available plugins.
-  # services.clightning.plugins.clboss.enable = true;
-  #
-  # == REST server
-  # Set this to create a clightning REST onion service.
-  # This also adds binary `lnconnect-clnrest` to the system environment.
-  # This binary creates QR codes or URLs for connecting applications to clightning
-  # via the REST onion service.
-  # You can also connect via WireGuard instead of Tor.
-  # See ../docs/services.md for details.
-  #
-  # services.clightning.plugins.clnrest = {
-  #   enable = true;
-  #   lnconnect = {
-  #     enable = true;
-  #     onion = true;
-  #   };
-  # };
-
-  ### LND
-  # Set this to enable lnd, a lightning implementation written in Go.
-  # services.lnd.enable = true;
-  #
-  # NOTE: In order to avoid collisions with clightning you must disable clightning or
-  # change the services.clightning.port or services.lnd.port to a port other than
-  # 9735.
-  #
-  # Set this to create an onion service by which lnd can accept incoming connections
-  # via Tor.
-  # The onion service is automatically announced to peers.
-  # nix-bitcoin.onionServices.lnd.public = true;
-  #
-  # Set this to create a lnd REST onion service.
-  # This also adds binary `lndconnect` to the system environment.
-  # This binary generates QR codes or URLs for connecting applications to lnd via the
-  # REST onion service.
-  # You can also connect via WireGuard instead of Tor.
-  # See ../docs/services.md for details.
-  #
-  # services.lnd.lndconnect = {
-  #   enable = true;
-  #   onion = true;
-  # };
-  #
-  ## WARNING
-  # If you use lnd, you should manually backup your wallet mnemonic
-  # seed. This will allow you to recover on-chain funds. You can run the
-  # following commands after the lnd service starts:
-  #   mkdir -p ./backups/lnd/
-  #   scp bitcoin-node:/var/lib/lnd/lnd-seed-mnemonic ./backups/lnd/
-  #
-  # You should also backup your channel state after opening new channels.
-  # This will allow you to recover off-chain funds, by force-closing channels.
-  #   scp bitcoin-node:/var/lib/lnd/chain/bitcoin/mainnet/channel.backup ./backups/lnd/
-  #
-  # Alternatively, you can have these files backed up by services.backups below.
-
-  ### RIDE THE LIGHTNING
-  # Set this to enable RTL, a web interface for lnd and clightning.
-  # services.rtl.enable = true;
-  #
-  # Set this to add a clightning node interface.
-  # Automatically enables clightning.
-  # services.rtl.nodes.clightning.enable = true;
-  #
-  # Set this to add a lnd node interface.
-  # Automatically enables lnd.
-  # services.rtl.nodes.lnd.enable = true;
-  #
-  # You can enable both nodes simultaneously.
-  #
-  # Set this option to enable swaps with lightning-loop.
-  # Automatically enables lightning-loop.
-  # services.rtl.nodes.lnd.loop = true;
-
   ### MEMPOOL
   # Set this to enable mempool, a fully featured Bitcoin visualizer, explorer,
   # and API service.
   #
   # services.mempool.enable = true;
   #
-  # Possible options for the Electrum backend server:
-  #
-  # - electrs (enabled by default):
-  #   Small database size, slow when querying new addresses.
-  #
-  # - fulcrum:
-  #   Large database size, quickly serves arbitrary address queries.
-  #   Enable with:
-  #     services.mempool.electrumServer = "fulcrum";
-  #
   # Set this to create an onion service to make the mempool web interface
   # available via Tor:
   # nix-bitcoin.onionServices.mempool-frontend.enable = true;
 
-  ### ELECTRS
-  # Set this to enable electrs, an Electrum server implemented in Rust.
-  # services.electrs.enable = true;
-
   ### FULCRUM
   # Set this to enable fulcrum, an Electrum server implemented in C++.
-  #
-  # Compared to electrs, fulcrum has higher storage demands but
-  # can serve arbitrary address queries instantly.
   #
   # Before enabling fulcrum, and for more info on storage demands,
   # see the description of option `enable` in ../modules/fulcrum.nix
   #
   # services.fulcrum.enable = true;
-
-  ### BTCPayServer
-  # Set this to enable BTCPayServer, a self-hosted, open-source
-  # cryptocurrency payment processor.
-  # services.btcpayserver.enable = true;
-  #
-  # Privacy Warning: BTCPayServer currently looks up price rates without
-  # proxying them through Tor. This means an outside observer can correlate
-  # your BTCPayServer usage, like invoice creation times, with your IP address.
-  #
-  # Enable this option to connect BTCPayServer to clightning.
-  # services.btcpayserver.lightningBackend = "clightning";
-  #
-  # Enable this option to connect BTCPayServert to lnd.
-  # services.btcpayserver.lightningBackend = "lnd";
-  #
-  # The lightning backend service is automatically enabled.
-  # Afterwards you need to go into Store > General Settings > Lightning Nodes
-  # and select "the internal lightning node of this BTCPay Server".
-  #
-  # Set this to create an onion service to make the btcpayserver web interface
-  # accessible via Tor.
-  # Security WARNING: Create a btcpayserver administrator account before allowing
-  # public access to the web interface.
-  # nix-bitcoin.onionServices.btcpayserver.enable = true;
-
-  ### LIQUIDD
-  # Enable this module to use Liquid, a sidechain for an inter-exchange
-  # settlement network linking together cryptocurrency exchanges and
-  # institutions around the world.
-  # services.liquidd.enable = true;
-  #
-  # Liquid can be controlled with command 'elements-cli'.
-
-  ### Hardware wallets
-  # Enable the following to allow using hardware wallets.
-  # See https://github.com/bitcoin-core/HWI for more information.
-  #
-  # Ledger must be initialized through the official ledger live app and the Bitcoin app must
-  # be installed and running on the device.
-  # services.hardware-wallets.ledger = true;
-  #
-  # Trezor can be initialized with the trezorctl command in nix-bitcoin. More information in
-  # `../docs/services.md`.
-  # services.hardware-wallets.trezor = true;
-
-  ### lightning-loop
-  # Set this to enable lightninglab's non-custodial off/on chain bridge.
-  # services.lightning-loop.enable = true;
-  #
-  # loopd (lightning-loop daemon) will be started automatically. Users can
-  # interact with off/on chain bridge using `loop in` and `loop out`.
-  # Automatically enables lnd.
-
-  ### lightning-pool
-  # Set this to enable Lightning Lab's non-custodial batched uniform
-  # clearing-price auction for Lightning Channel Leases.
-  # services.lightning-pool.enable = true;
-  #
-  # Use the `pool` command to interact with the lightning-pool service.
-  # Automatically enables lnd.
-  #
-  # lightning-pool requires that lnd has a publicly reachable address.
-  # Set this to create a public onion service for lnd.
-  # nix-bitcoin.onionServices.lnd.public = true;
-
-  ### charge-lnd
-  # Set this to enable charge-lnd, a simple policy based fee manager for
-  # LND. With this tool you can set fees to autobalance, recover channel open
-  # costs, use on-chain fees as reference, or just use static fees. You decide.
-  # services.charge-lnd.enable = true;
-  #
-  # Define policies as outlined in the project documentation.
-  # services.charge-lnd.policies = ''
-  # '';
-
   ### JOINMARKET
   # Set this to enable the JoinMarket service, including its command-line scripts.
   # These scripts have prefix 'jm-', like 'jm-tumbler'.
@@ -280,8 +100,7 @@
   #   hostNames = [ "host" ];
   #   publicKey = "<ssh public from `ssh-keyscan`>";
   # };
-  # If you also want to backup bulk data like the Bitcoin & Liquid blockchains
-  # and electrs data directory, enable
+  # If you also want to backup bulk data like the Bitcoin blockchain, enable
   # services.backups.with-bulk-data = true;
 
   ### netns-isolation (EXPERIMENTAL)

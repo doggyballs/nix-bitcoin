@@ -81,7 +81,7 @@ def _():
         machine.wait_for_unit("bitcoind")
         # `systemctl status` run by unprivileged users shouldn't leak cgroup info
         assert_matches(
-            "runuser -u electrs -- systemctl status bitcoind 2>&1 >/dev/null",
+            "runuser -u fulcrum -- systemctl status bitcoind 2>&1 >/dev/null",
             "Failed to dump process list for 'bitcoind.service', ignoring: Access denied",
         )
         # The 'operator' with group 'proc' has full access
@@ -104,158 +104,10 @@ def _():
         log_has_string("bitcoind", "RPC User public not allowed to call method stop")
     )
 
-@test("electrs")
-def _():
-    assert_running("electrs")
-    wait_for_open_port(ip("electrs"), 4224)  # prometeus metrics provider
-    # Check RPC connection to bitcoind
-    if not "regtest" in enabled_tests:
-        machine.wait_until_succeeds(
-            log_has_string("electrs", "waiting for 0 blocks to download")
-        )
-
 @test("fulcrum")
 def _():
     assert_running("fulcrum")
     machine.wait_until_succeeds(log_has_string("fulcrum", "started ok"))
-
-# Impure: Stops electrs
-# Stop electrs from spamming the test log with 'waiting for 0 blocks to download' messages
-@test("stop-electrs")
-def _():
-    succeed("systemctl stop electrs")
-
-@test("liquidd")
-def _():
-    assert_running("liquidd")
-    machine.wait_until_succeeds("elements-cli getnetworkinfo")
-    assert_matches("runuser -u operator -- elements-cli getnetworkinfo | jq", '"version"')
-    succeed("runuser -u operator -- liquidswap-cli --help")
-
-@test("clightning")
-def _():
-    assert_running("clightning")
-    assert_matches("runuser -u operator -- lightning-cli getinfo | jq", '"id"')
-
-    enabled_plugins = test_data["clightning-plugins"]
-    if enabled_plugins:
-        plugin_list = succeed("lightning-cli plugin list")
-        plugins = json.loads(plugin_list)["plugins"]
-        active = set(plugin["name"] for plugin in plugins if plugin["active"])
-        failed = set(enabled_plugins).difference(active)
-        if failed:
-            raise Exception(
-                f"The following clightning plugins are inactive:\n{failed}.\n\n"
-                f"Output of 'lightning-cli plugin list':\n{plugin_list}"
-            )
-        active = [os.path.splitext(os.path.basename(p))[0] for p in enabled_plugins]
-        machine.log("\n".join(["Active clightning plugins:", *active]))
-
-        if "feeadjuster" in active:
-            # This is a one-shot service, so this command only succeeds if the service succeeds
-            succeed("systemctl start clightning-feeadjuster")
-
-    if test_data["clightning-replication"]:
-        replica_db = "/var/cache/clightning-replication/plaintext/lightningd.sqlite3"
-        succeed(f"runuser -u clightning -- ls {replica_db}")
-        # No other user should be able to read the unencrypted files
-        machine.fail(f"runuser -u bitcoin -- ls {replica_db}")
-        # A gocryptfs has been created
-        succeed("ls /var/backup/clightning/lightningd-db/gocryptfs.conf")
-
-@test("lnd")
-def _():
-    assert_running("lnd")
-    assert_matches("runuser -u operator -- lncli getinfo | jq", '"version"')
-    assert_no_failure("lnd")
-
-    # Test certificate generation
-    cert_alt_names = succeed("</secrets/lnd-cert openssl x509 -noout -ext subjectAltName")
-    assert_str_matches(cert_alt_names, '10.0.0.1')
-    assert_str_matches(cert_alt_names, '20.0.0.1')
-    assert_str_matches(cert_alt_names, 'example.com')
-
-@test("lndconnect-onion-lnd")
-def _():
-    assert_running("lnd")
-    assert_matches("runuser -u operator -- lndconnect --url", ".onion")
-
-@test("lnconnect-onion-clnrest")
-def _():
-    assert_running("clightning")
-    assert_matches("runuser -u operator -- lnconnect-clnrest --url", ".onion")
-
-@test("lndconnect-onion-clightning")
-def _():
-    assert_running("clightning-rest")
-    assert_matches("runuser -u operator -- lndconnect-clightning --url", ".onion")
-
-@test("lightning-loop")
-def _():
-    assert_running("lightning-loop")
-    assert_matches("runuser -u operator -- loop --version", "version")
-    # Check that lightning-loop fails with the right error, making sure
-    # lightning-loop can connect to lnd
-    machine.wait_until_succeeds(
-        log_has_string(
-            "lightning-loop",
-            "Waiting for lnd to be fully synced to its chain backend, this might take a while",
-        )
-    )
-
-@test("lightning-pool")
-def _():
-    assert_running("lightning-pool")
-    assert_matches("su operator -c 'pool --version'", "version")
-    # Check that lightning-pool fails with the right error, making sure
-    # lightning-pool can connect to lnd
-    machine.wait_until_succeeds(
-        log_has_string(
-            "lightning-pool",
-            "Waiting for lnd to be fully synced to its chain backend, this might take a while",
-        )
-    )
-
-@test("charge-lnd")
-def _():
-    # charge-lnd is a oneshot service that is started by a timer under regular operation
-    succeed("systemctl start charge-lnd")
-    assert_no_failure("charge-lnd")
-
-@test("btcpayserver")
-def _():
-    assert_running("nbxplorer")
-    machine.wait_until_succeeds(log_has_string("nbxplorer", "BTC: RPC connection successful"))
-    if test_data["btcpayserver-lbtc"]:
-        machine.wait_until_succeeds(log_has_string("nbxplorer", "LBTC: RPC connection successful"))
-    wait_for_open_port(ip("nbxplorer"), 24444)
-
-    assert_running("btcpayserver")
-    machine.wait_until_succeeds(log_has_string("btcpayserver", "Now listening on"))
-    wait_for_open_port(ip("btcpayserver"), 23000)
-    # test lnd custom macaroon
-    assert_matches(
-        "runuser -u btcpayserver -- curl -fsS --cacert /secrets/lnd-cert "
-        '--header "Grpc-Metadata-macaroon: $(xxd -ps -u -c 1000 /run/lnd/btcpayserver.macaroon)" '
-        f"-X GET https://{ip('lnd')}:8080/v1/getinfo | jq",
-        '"version"',
-    )
-    # Test web server response
-    assert_matches(f"curl -fsS -L {ip('btcpayserver')}:23000", "Welcome to BTCPay Server")
-
-@test("rtl")
-def _():
-    assert_running("rtl")
-    machine.wait_until_succeeds(
-        log_has_string("rtl", "Server is up and running")
-    )
-
-@test("clightning-rest")
-def _():
-    assert_running("clightning-rest")
-    machine.wait_until_succeeds(
-        log_has_string("clightning-rest", "cl-rest api server is ready and listening")
-    )
 
 @test("mempool")
 def _():
@@ -322,9 +174,8 @@ def _():
             )
 
     # These reachability tests are non-exhaustive
-    assert_reachable("bitcoind", ["clightning", "lnd", "liquidd"])
-    assert_unreachable("bitcoind", ["btcpayserver", "rtl", "lightning-loop"])
-    assert_unreachable("btcpayserver", ["bitcoind", "lightning-loop"])
+    assert_reachable("bitcoind", ["fulcrum", "mempool"])
+    assert_unreachable("fulcrum", ["joinmarket-ob-watcher"])
 
     # netns addresses can not be bound to in the main netns.
     # This prevents processes in the main netns from impersonating nix-bitcoin services.
@@ -374,10 +225,7 @@ def _():
     # Backup should include important files
     files = {
         "bitcoind": "var/lib/bitcoind/test/wallet.dat",
-        "clightning": "var/lib/clightning/bitcoin/hsm_secret",
-        "lnd": "var/lib/lnd/lnd-seed-mnemonic",
         "joinmarket": "var/lib/joinmarket/jm-wallet-seed",
-        "btcpayserver": "var/backup/postgresql/btcpaydb.sql.gz",
     }
     actual_files = succeed(f"{run_duplicity} list-current-files file:///var/lib/localBackups")
 
@@ -389,7 +237,7 @@ def _():
         if test in enabled_tests:
             assert_file_exists(file)
 
-    assert_file_exists("secrets/lnd-wallet-password")
+    assert_file_exists("secrets/bitcoin-rpcpassword-public")
 
 # Impure: restarts services
 @test("restart-bitcoind")
@@ -416,54 +264,15 @@ def _():
 
     num_blocks = test_data["num_blocks"]
 
-    if enabled("electrs"):
-        machine.wait_until_succeeds(log_has_string("electrs", "serving Electrum RPC"))
-        assert_full_match(get_block_height(ip('electrs'), 50001), f"{num_blocks}\n")
-
     if enabled("fulcrum"):
         machine.wait_until_succeeds(log_has_string("fulcrum", "listening for connections"))
         assert_full_match(get_block_height(ip('fulcrum'), 50002), f"{num_blocks}\n")
-
-    if enabled("clightning"):
-        machine.wait_until_succeeds(
-            f"[[ $(runuser -u operator -- lightning-cli getinfo | jq -M .blockheight) == {num_blocks} ]]"
-        )
-
-    if enabled("lnd"):
-        machine.wait_until_succeeds(
-            f"[[ $(runuser -u operator -- lncli getinfo | jq -M .block_height) == {num_blocks} ]]"
-        )
-
-    if enabled("lightning-loop"):
-        machine.wait_until_succeeds(
-            log_has_string("lightning-loop", f"Starting event loop at height {num_blocks}")
-        )
-        succeed("runuser -u operator -- loop getparams")
-
-    if enabled("lightning-pool"):
-        machine.wait_until_succeeds(
-            log_has_string("lightning-pool", "lnd is now fully synced to its chain backend")
-        )
-        succeed("runuser -u operator -- pool orders list")
-
-    if enabled("btcpayserver"):
-        machine.wait_until_succeeds(log_has_string("nbxplorer", f"At height: {num_blocks}"))
 
     if enabled("mempool"):
         assert_running("nginx")
         assert_full_match(
             f"curl -fsS http://{ip('nginx')}:60845/api/v1/blocks/tip/height", str(num_blocks)
         )
-
-@test("trustedcoin")
-def _():
-    def expect_clightning_log(str):
-        machine.wait_until_succeeds(log_has_string("clightning", str))
-
-    expect_clightning_log(r"plugin-trustedcoin\b.*?\bbitcoind RPC working")
-    if "regtest" in enabled_tests:
-        num_blocks = test_data["num_blocks"]
-        expect_clightning_log(rf"plugin-trustedcoin\b.*?\breturning block {num_blocks}")
 
 
 if "netns-isolation" in enabled_tests:

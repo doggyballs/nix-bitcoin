@@ -42,8 +42,6 @@ runVM "$tmpDir/vm" "$vmNumCPUs" "$vmMemoryMiB" "$sshPort"
 vmWaitForSSH
 printf "Waiting until services are ready"
 c "
-$(cat qemu-vm/wait-until.sh)
-waitUntil 'systemctl is-active clightning &> /dev/null' 100
 "
 echo
 
@@ -53,9 +51,6 @@ c systemctl status bitcoind
 echo
 echo "Bitcoind network:"
 c bitcoin-cli getnetworkinfo
-echo
-echo "lightning-cli state:"
-c lightning-cli getinfo
 echo
 echo "Node info:"
 c nodeinfo

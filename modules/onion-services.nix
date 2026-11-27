@@ -104,13 +104,7 @@ in {
     # Set sensible defaults for some services
     {
       nix-bitcoin.onionServices = {
-        btcpayserver = {
-          externalPort = 80;
-        };
         joinmarket-ob-watcher = {
-          externalPort = 80;
-        };
-        rtl = {
           externalPort = 80;
         };
         mempool-frontend = {

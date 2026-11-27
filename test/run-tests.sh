@@ -278,7 +278,7 @@ nixosSearch() {
 
 persistentContainerExample() {
     . "$scriptDir/lib/extra-container-check-version.sh"
-    nix run "$scriptDir/../examples/container" --override-input nix-bitcoin "$scriptDir/.." -- --run c systemctl status electrs
+    nix run "$scriptDir/../examples/container" --override-input nix-bitcoin "$scriptDir/.." -- --run c systemctl status fulcrum
 }
 
 # A basic subset of tests to keep the total runtime within
@@ -298,10 +298,6 @@ buildable=(
     full
     regtest
     hardened
-    clightning-replication
-    lndPruned
-    wireguard-lndconnect
-    trustedcoin
     joinmarket-bitcoind-29
 )
 buildable() { buildTests buildable "$@"; }
@@ -314,7 +310,6 @@ examples() {
       runExample deploy-container.sh
       runExample deploy-container-minimal.sh
       runExample deploy-qemu-vm.sh
-      runExample deploy-krops.sh
     '
     (cd "$scriptDir/../examples" && nix-shell --run "$script")
 

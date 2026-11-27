@@ -95,16 +95,10 @@ let
         description = "Mempool backend port.";
       };
       electrumServer = mkOption {
-        type = types.enum [ "electrs" "fulcrum" ];
-        default = "electrs";
+        type = types.enum [ "fulcrum" ];
+        default = "fulcrum";
         description = ''
           The Electrum server to use for fetching address information.
-
-          Possible options:
-          - electrs:
-            Small database size, slow when querying new addresses.
-          - fulcrum:
-            Large database size, quickly serves arbitrary address queries.
         '';
       };
       settings = mkOption {
@@ -170,7 +164,6 @@ let
 
   inherit (config.services)
     bitcoind
-    electrs
     fulcrum;
 
   torSocket = config.services.tor.client.socksListenAddress;
@@ -240,7 +233,6 @@ in {
 
   config = mkIf cfg.enable {
     services.bitcoind.txindex = true;
-    services.electrs.enable = mkIf (cfg.electrumServer == "electrs" ) true;
     services.fulcrum.enable = mkIf (cfg.electrumServer == "fulcrum" ) true;
     services.mysql = {
       enable = true;

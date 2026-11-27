@@ -47,7 +47,7 @@
 
       overlays.default = final: prev: let
         nbPkgs = self.lib.mkNbPkgs { inherit (final) system; pkgs = final; };
-      in removeAttrs nbPkgs [ "pinned" "nixops19_09" "krops" ];
+      in removeAttrs nbPkgs [ "pinned" ];
 
       nixosModules.default = { config, pkgs, lib, ... }: {
         imports = [ ./modules/modules.nix ];
@@ -91,13 +91,10 @@
       in rec {
         packages = flake-utils.lib.flattenTree (removeAttrs nbPkgs [
           "fetchNodeModules"
-          "krops"
           "modulesPkgs"
           "netns-exec"
-          "nixops19_09"
           "pinned"
-          "generate-secrets"
-          "nbPython3Packages"
+          "pyPkgs"
           "nbPython3PackagesJoinmarket"
         ]) // {
           inherit (import ./examples/qemu-vm/minimal-vm.nix self pkgs system)

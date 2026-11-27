@@ -4,21 +4,11 @@ pkgs: pkgsUnstable: pkgs-25_05:
   inherit (pkgs)
     bitcoin
     bitcoind
-    btcpayserver
-    charge-lnd
-    clightning
-    electrs
-    elementsd
-    extra-container
-    lightning-pool
-    lndconnect;
+    extra-container;
 
   inherit (pkgsUnstable)
     bitcoind-knots
-    clboss
-    fulcrum
-    lightning-loop
-    lnd;
+    fulcrum;
 
   inherit pkgs pkgsUnstable pkgs-25_05;
 }

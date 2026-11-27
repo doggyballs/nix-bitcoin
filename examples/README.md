@@ -10,7 +10,7 @@ nix-bitcoin QEMU VM:
 nix run github:fort-nix/nix-bitcoin/release
 ```
 The VM (defined in [flake.nix](../flake.nix)) runs in the terminal and has `bitcoind`
-and `clightning` installed.\
+installed.\
 It leaves no traces (outside of `/nix/store`) on the host system.
 
 
@@ -25,17 +25,13 @@ nix-shell
 
 The following example scripts set up a nix-bitcoin node according to [`./configuration.nix`](configuration.nix) and then
 shut down immediately. They leave no traces (outside of `/nix/store`) on the host system.\
-By default, [`./configuration.nix`](configuration.nix) enables `bitcoind` and `clightning`.
+By default, [`./configuration.nix`](configuration.nix) enables `bitcoind`.
 
 - [`./deploy-container.sh`](deploy-container.sh) creates a [NixOS container](https://github.com/erikarvstedt/extra-container).\
   This is the fastest way to set up a node.\
   Requires: [Nix](https://nixos.org/), a systemd-based Linux distro and root privileges
 
 - [`./deploy-qemu-vm.sh`](deploy-qemu-vm.sh) creates a QEMU VM.\
-  Requires: [Nix](https://nixos.org/nix/), Linux
-
-- [`./deploy-krops.sh`](deploy-krops.sh) creates a QEMU VM and deploys a
-  nix-bitcoin configuration to it using [krops](https://github.com/krebs/krops).\
   Requires: [Nix](https://nixos.org/nix/), Linux
 
 - [`./deploy-container-minimal.sh`](deploy-container-minimal.sh) creates a

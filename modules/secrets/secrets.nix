@@ -35,14 +35,6 @@ let
       '';
     };
 
-    # Currently, this is used only by ../deployment/nixops.nix
-    deployment.secretsDir = mkOption {
-      type = types.path;
-      description = ''
-        Directory of local secrets that are transferred to the nix-bitcoin node on deployment
-      '';
-    };
-
     secrets = mkOption {
       default = {};
       type = with types; attrsOf (submodule (

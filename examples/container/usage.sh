@@ -22,7 +22,7 @@ nix run . -- create --start
 extra-container run mynode -- hostname
 extra-container run mynode -- systemctl status bitcoind
 extra-container run mynode -- bitcoin-cli -getinfo
-extra-container run mynode -- bash -c 'bitcoin-cli -getinfo && systemctl status electrs'
+extra-container run mynode -- bash -c 'bitcoin-cli -getinfo && systemctl status fulcrum'
 
 # Start shell in container
 extra-container root-login mynode
